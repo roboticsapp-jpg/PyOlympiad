@@ -6,6 +6,7 @@ import shutil
 import signal
 import tempfile
 import threading
+import secrets
 import subprocess
 from collections import defaultdict, deque
 
@@ -86,6 +87,7 @@ os.execv(
         "-I",
         "-X", "utf8=1",
         "-B",
+        "-u",
         sys.argv[1],
     ],
 )
@@ -134,6 +136,7 @@ def _read(path, limit):
             "r",
             encoding="utf-8",
             errors="replace",
+            newline="",
         ) as f:
             return f.read(limit + 1)
 
@@ -659,6 +662,231 @@ def run_code():
             )
 
         _slots.release()
+
+
+# Interactive sessions: one real Python process per Run, with live stdin.
+# Keep the original /run endpoint for batch/API compatibility.
+_sessions = {}
+_sessions_lock = threading.Lock()
+_INTERACTIVE_BOOTSTRAP = r"""
+import builtins, os, sys, types
+_original_stdin = sys.stdin
+_count = 0
+_root = os.path.dirname(os.path.abspath(__file__))
+_source = os.path.join(_root, 'main.py')
+def _request_line():
+    global _count
+    sys.stdout.flush()
+    _count += 1
+    with open(os.path.join(_root, '.prompt.tmp'), 'w', encoding='ascii') as f:
+        f.write(str(_count))
+    os.replace(os.path.join(_root, '.prompt.tmp'), os.path.join(_root, '.prompt'))
+    value = _original_stdin.readline()
+    if value:
+        print(value, end='', flush=True)
+    return value
+class _InteractiveStdin:
+    def __init__(self):
+        self.pending = ''
+    def readline(self, size=-1):
+        if size == 0:
+            return ''
+        if not self.pending:
+            self.pending = _request_line()
+        result = self.pending if size < 0 else self.pending[:size]
+        self.pending = self.pending[len(result):]
+        return result
+    def __getattr__(self, name):
+        return getattr(_original_stdin, name)
+sys.stdin = _InteractiveStdin()
+def _live_input(prompt=''):
+    print(str(prompt), end='', flush=True)
+    value = sys.stdin.readline()
+    if not value:
+        raise EOFError('EOF when reading a line')
+    return value.removesuffix('\n')
+builtins.input = _live_input
+sys.argv = [_source]
+with open(_source, 'rb') as f:
+    code = compile(f.read(), _source, 'exec')
+module = types.ModuleType('__main__')
+module.__file__ = _source
+module.__package__ = None
+sys.modules['__main__'] = module
+exec(code, module.__dict__)
+"""
+
+class InteractiveRun:
+    def __init__(self, workdir, proc):
+        self.workdir, self.proc = workdir, proc
+        self.lock = threading.Lock()
+        self.started = self.last_contact = time.monotonic()
+        self.submitted = self.input_bytes = 0
+        self.result = None
+        self.finished = None
+
+    def prompt(self):
+        try:
+            with open(os.path.join(self.workdir, '.prompt'), encoding='ascii') as f:
+                return int(f.read(32))
+        except (OSError, ValueError):
+            return 0
+
+    def snapshot(self):
+        if self.result is not None:
+            return self.result
+        prompt = self.prompt()
+        out = _truncate(_read(os.path.join(self.workdir, '.stdout'), config.MAX_OUTPUT_SIZE), config.MAX_OUTPUT_SIZE)
+        err = _truncate(_read(os.path.join(self.workdir, '.stderr'), config.MAX_OUTPUT_SIZE), config.MAX_OUTPUT_SIZE)
+        err = _sanitize(err, os.path.join(self.workdir, 'main.py'))
+        return dict(done=False, output=out, error=err, waiting=prompt > self.submitted, prompt=prompt)
+
+    def finish(self, reason=None):
+        if self.result is not None:
+            return
+        if self.proc.poll() is None:
+            _kill(self.proc)
+        snap = self.snapshot()
+        snap.update(done=True, waiting=False, success=reason is None and self.proc.returncode == 0, elapsed=round(time.monotonic()-self.started, 3))
+        if reason:
+            snap['error'] = (snap['error'] + '\n' + reason).strip()
+        elif self.proc.returncode != 0 and not snap['error']:
+            snap['error'] = f'Program exited with code {self.proc.returncode}.'
+        self.result = snap
+        self.finished = time.monotonic()
+        try:
+            self.proc.stdin.close()
+        except OSError:
+            pass
+        shutil.rmtree(self.workdir, ignore_errors=True)
+        _slots.release()
+
+    def watch(self):
+        while True:
+            with self.lock:
+                if self.result is not None:
+                    return
+                now = time.monotonic()
+                if self.proc.poll() is not None:
+                    self.finish()
+                elif now - self.last_contact > config.INTERACTIVE_IDLE_TIMEOUT:
+                    self.finish('Session disconnected or inactive.')
+                elif now - self.started > config.INTERACTIVE_TIMEOUT:
+                    self.finish('Interactive session time limit reached.')
+                elif self.prompt() <= self.submitted and now - self.last_input > config.CODE_TIMEOUT:
+                    self.finish('Program execution timed out. Check for an infinite loop.')
+                if self.result is not None:
+                    return
+            time.sleep(0.1)
+
+
+def _get_run(token):
+    with _sessions_lock:
+        return _sessions.get(token)
+
+
+@app.post('/interactive/start')
+def interactive_start():
+    data = request.get_json(silent=True) or {}
+    code = data.get('code') if isinstance(data, dict) else None
+    if not isinstance(code, str) or not code.strip() or len(code) > config.MAX_CODE_SIZE:
+        return jsonify(error='Please enter valid Python code within the size limit.'), 400
+    if _rate_limited(request.remote_addr or 'unknown'):
+        return jsonify(error='Too many runs. Please try again shortly.'), 429
+    if not _slots.acquire(blocking=False):
+        return jsonify(error='The server is busy. Please try again shortly.'), 503
+    workdir = None
+    proc = None
+    try:
+        workdir = tempfile.mkdtemp(prefix='pyrun_')
+        source = os.path.join(workdir, 'main.py')
+        bootstrap = os.path.join(workdir, '_interactive.py')
+        with open(source, 'w', encoding='utf-8') as f:
+            f.write(code)
+        with open(bootstrap, 'w', encoding='utf-8') as f:
+            f.write(_INTERACTIVE_BOOTSTRAP)
+        if os.name == 'posix':
+            cmd = [sys.executable, '-I', '-X', 'utf8=1', '-c', _LAUNCHER, bootstrap, str(config.CPU_LIMIT), str(config.MEMORY_LIMIT), str(config.MAX_FILE_BYTES)]
+        else:
+            cmd = [sys.executable, '-I', '-X', 'utf8=1', '-B', '-u', bootstrap]
+        with open(os.path.join(workdir, '.stdout'), 'wb') as out, open(os.path.join(workdir, '.stderr'), 'wb') as err:
+            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=out, stderr=err, cwd=workdir, env=_clean_env(workdir), start_new_session=os.name == 'posix', bufsize=0)
+        run = InteractiveRun(workdir, proc)
+        run.last_input = run.started
+        token = secrets.token_urlsafe(32)
+        with _sessions_lock:
+            for key, old in list(_sessions.items()):
+                if old.finished is not None and time.monotonic() - old.finished > 120:
+                    del _sessions[key]
+            _sessions[token] = run
+        threading.Thread(target=run.watch, daemon=True).start()
+        return jsonify(token=token)
+    except Exception:
+        if proc is not None:
+            _kill(proc)
+        if workdir:
+            shutil.rmtree(workdir, ignore_errors=True)
+        _slots.release()
+        app.logger.exception('Interactive start failed')
+        return jsonify(error='Unable to start Python.'), 500
+
+
+@app.get('/interactive/<token>')
+def interactive_poll(token):
+    run = _get_run(token)
+    if run is None:
+        return jsonify(error='Execution session expired.'), 404
+    with run.lock:
+        run.last_contact = time.monotonic()
+        if run.result is None and run.proc.poll() is not None:
+            run.finish()
+        return jsonify(run.snapshot())
+
+
+@app.post('/interactive/<token>/input')
+def interactive_input(token):
+    run = _get_run(token)
+    if run is None:
+        return jsonify(error='Execution session expired.'), 404
+    data = request.get_json(silent=True) or {}
+    value = data.get('value') if isinstance(data, dict) else None
+    if not isinstance(value, str) or '\n' in value or '\r' in value:
+        return jsonify(error='Enter one line at a time.'), 400
+    try:
+        payload = (value + '\n').encode('utf-8')
+    except UnicodeError:
+        return jsonify(error='Invalid input text.'), 400
+    with run.lock:
+        if run.result is not None or run.proc.poll() is not None:
+            return jsonify(error='Program has finished.'), 409
+        if run.prompt() <= run.submitted or data.get('prompt') != run.prompt():
+            return jsonify(error='No matching input request is pending.'), 409
+        if len(payload) > 4096 or run.input_bytes + len(payload) > config.MAX_INPUT_SIZE:
+            return jsonify(error='Input size limit reached.'), 400
+        try:
+            if os.name == 'posix':
+                os.set_blocking(run.proc.stdin.fileno(), False)
+            written = run.proc.stdin.write(payload)
+            if written != len(payload):
+                run.finish('Unable to deliver complete input.')
+                return jsonify(error='Unable to deliver input.'), 409
+        except (OSError, ValueError):
+            run.finish('Unable to deliver input.')
+            return jsonify(error='Unable to deliver input.'), 409
+        run.submitted += 1
+        run.input_bytes += len(payload)
+        run.last_contact = run.last_input = time.monotonic()
+        return jsonify(ok=True)
+
+
+@app.post('/interactive/<token>/stop')
+def interactive_stop(token):
+    run = _get_run(token)
+    if run is None:
+        return jsonify(error='Execution session expired.'), 404
+    with run.lock:
+        run.finish('Execution cancelled.')
+        return jsonify(run.result)
 
 # ------------------------------------------------------------
 #  Entry point

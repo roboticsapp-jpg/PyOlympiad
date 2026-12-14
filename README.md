@@ -175,7 +175,7 @@ Verify that all code execution features work correctly in production. For a publ
 For traditional Linux-based hosting platforms, the application can be started using Gunicorn.
 
 ```bash
-gunicorn app:app
+gunicorn --workers 1 --threads 8 app:app
 ```
 
 For platforms such as Render:
@@ -189,7 +189,7 @@ pip install -r requirements.txt
 **Start Command:**
 
 ```bash
-gunicorn app:app
+gunicorn --workers 1 --threads 8 app:app
 ```
 
 Configure the necessary environment variables in the hosting dashboard.
@@ -351,3 +351,63 @@ Add a `LICENSE` file before redistributing the project if you intend to publish 
 **Live Website:** [https://pyolympiad.vercel.app/](https://pyolympiad.vercel.app/)
 
 **PyOlympiad – Write. Run. Learn. Code.**
+
+## Live interactive input (updated)
+
+Click Run once. The interpreter runs continuously in a separate process. When Python calls `input()`, the shell displays its actual prompt and a response field appears. Enter a value (or an empty line) and press Enter. Repeated, conditional and loop inputs do not require restarting the program. Stop terminates the session. The existing `/run` endpoint remains available for batch input.
+
+### Deployment requirements
+
+Use a persistent Flask/Gunicorn host such as Render, with **one worker and multiple threads**, e.g. `gunicorn --workers 1 --threads 8 app:app`. Sessions are stored in worker memory, so multiple workers, multiple replicas, or serverless request execution (such as Vercel Functions) are not supported by this implementation. Local development: `python app.py`.
+
+Default limits: 300 seconds per interactive session, 30 seconds without browser contact, 5 seconds between execution start/input submission and the next input request or completion, 10,000 cumulative input bytes, 4,096 bytes per input line, and three simultaneous executions. CPU, memory, and output limits remain in effect on Linux. Adjust `INTERACTIVE_TIMEOUT`, `INTERACTIVE_IDLE_TIMEOUT`, `CODE_TIMEOUT` and `MAX_CONCURRENT_RUNS` through environment variables. Windows lacks the Linux resource limits.
+
+This update supports Python's built-in `input()`; direct `sys.stdin` reads and terminal-specific programs are not interactive through this UI. The shell echoes submitted input (do not enter real passwords).
+
+### Security
+
+The inherited subprocess/resource-limit design is not a security sandbox for untrusted Python. Python isolated mode, a temporary directory and a minimal environment do not prevent filesystem/network access or all process abuse. Before exposing this service to untrusted users, run student code in a separately isolated, restricted execution environment with network and filesystem restrictions, process limits, and no server credentials.
+
+### Regression tests
+
+Install dependencies (`pip install -r requirements.txt`) and run `python -m unittest discover -s tests`. Tests cover repeated PIN input, conditional execution, loop input, Unicode, empty input, ordinary output, cancellation, exceptions and timeout. In the preparation environment Flask was unavailable, so backend route logic was exercised with a minimal test adapter and real system Python child processes; actual Flask HTTP integration and browser UI still need deployment smoke testing.
+
+### Inline terminal input
+Input is entered beside the runtime prompt in Shell Output. The field fills the remaining row width. Press Enter on the keyboard; no separate Enter button is shown. Long prompts wrap within their own column on narrow screens. The separate Program Input panel has been removed. Clear is disabled during execution; use Stop to cancel.
+
+
+### Matching inline shell controls
+The prompt and typed input inherit the console typography. Compact neutral borders and a visible focus state keep the controls minimal. Touch screens use matching 16px console typography to reduce mobile keyboard zoom.
+
+## Auto-expanding shell input and formatted output
+
+The input field fills the available shell width, with a visible border and focus state. Long values scroll within the field. Submit with keyboard Enter; no separate button is shown. Completed output preserves fixed-width columns and supports horizontal scrolling; the active prompt wraps. ANSI SGR strikethrough is supported, and carriage returns overwrite the current line (basic progress bars). This is not a full terminal emulator; cursor movement, complex terminal applications and direct stdin reads remain unsupported.
+
+Verification: nine interactive backend tests were exercised using real Python subprocesses with a lightweight Flask-route adapter (Flask unavailable in the verification environment). Chromium DOM tests at 1280, 390 and 320 px verified expanding/shrinking input, width bounds, ANSI color rendering, whitespace, carriage returns, safe text rendering and wide-output scrolling. A live Flask/browser end-to-end deployment test is still required. External Python packages are not guaranteed to be installed. Do not expose the inherited subprocess runner to untrusted students without separate execution isolation.
+
+## Advanced learning update
+
+Open the editor menu (☰) for **Run history**. Run history stores the last 20 completed program source snapshots and statuses in this browser's local storage (not the server); clear it from the history dialog on shared computers. Do not include secrets in student code. Run automatically reports Python syntax errors in the shell. Error hints are rule-based, not AI. The displayed elapsed time includes time spent waiting for input.
+
+Interactive `sys.stdin.readline()` is supported along with `input()`; raw stdin reads, iteration, terminal EOF controls and full terminal emulation are not supported. Package requirements include colorama, tabulate and rich; install dependencies before deployment. Package compatibility has not been verified in the test environment.
+
+### Manual test guide (standalone files in examples/)
+
+| Example | Input / expected result |
+|---|---|
+| 01_login.py | 1111, 2222, 1234: two red errors, green success |
+| 02_stdin.py | Long full name, city: both prompts work |
+| 03_table.py | Aligned Unicode stock table with colored quantities |
+| 04_id_card.py | Full name and student ID: centered heading and aligned borders |
+| 05_progress.py | Progress updates on one line, then Done |
+| 06_validation.py | abc, 0, 5: two retries then 20.0 |
+| 07_nested.py | 2, name, 3 marks, name, 3 marks: two summaries |
+| 08_packages.py | Table, Rich panel and colored text (dependencies required) |
+| 09_unicode.py | Telugu or blank input: exact representation and Unicode output |
+| 10_stop.py | Press Stop; rerun a normal program. Without Stop, timeout should occur |
+| 11_error.py | 0: previous output, ZeroDivisionError and learning hint |
+| 12_syntax.py | Run: line 1 syntax error |
+
+Also verify history restoration, clearing history, running valid and invalid code, and mobile input resizing. Run `python -m unittest discover -s tests` after installing requirements. In this development environment 12 regression tests passed using a Flask route adapter with actual subprocesses; full Flask and browser deployment testing and package imports were not verified.
+
+**Deployment warning:** Resource limits and independent temporary folders are not a security sandbox. Do not expose untrusted Python execution to students or the public without a separate hardened execution service/container isolation with no host secrets, restricted networking, filesystem and process limits. Keep a persistent single-worker server for the existing in-memory session model. Classroom-scale load testing is still required. Graphics output, debugger, autocomplete, and automatic grading are not part of this update.

@@ -369,47 +369,18 @@ button:focus-visible, .splitter:focus-visible, .error-link:focus-visible {
     overflow: hidden;
 }
 
-.input-section {
-    display: none; background: white;
-    border-bottom: 1px solid var(--border); flex-shrink: 0;
-    max-height: 50%;
-    flex-direction: column;
-}
-.input-section.visible { display: flex; }
-.input-header {
-    height: 42px; flex-shrink: 0;
-    border-bottom: 1px solid var(--border-light);
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 0 14px;
-}
-.input-header-right { display: flex; align-items: center; gap: 10px; }
-.input-title { font-size: 13px; font-weight: 600; color: #374151; }
-.input-status { font-size: 11px; color: #f59e0b; }
-.input-body { padding: 12px 14px 14px; overflow-y: auto; min-height: 0; }
-.input-row { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
-.input-row:last-child { margin-bottom: 0; }
-.input-prompt {
-    font-family: Consolas, "Courier New", monospace;
-    font-size: 12px; color: #374151; max-width: 55%;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.input-history-value {
-    font-family: Consolas, "Courier New", monospace;
-    font-size: 12px; color: #0a7d5a; /* matches string color */
-    flex: 1; min-width: 80px; height: 32px;
-    display: flex; align-items: center; padding: 0 9px;
-}
-.input-field {
-    flex: 1; min-width: 80px; height: 32px;
-    border: 1px solid #d8dce1; border-radius: 6px; outline: none;
-    padding: 0 9px;
-    font-family: Consolas, "Courier New", monospace;
-    font-size: 12px; color: #202124; background: white;
-}
-.input-field:focus {
-    border-color: var(--green);
-    box-shadow: 0 0 0 2px rgba(16, 163, 127, 0.10);
-}
+/* Terminal input follows the interpreter's last printed prompt. */
+.shell-active-line { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+.shell-active-prompt { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 80px); white-space: pre-wrap; overflow-wrap: anywhere; }
+.shell-active-prompt:empty { display: none; }
+.runtime-input { display: flex; flex: 1 0 72px; flex-direction: column; align-items: stretch; gap: 4px; min-width: 72px; max-width: 100%; box-sizing: border-box; margin: 2px 0; white-space: normal; font: inherit; color: inherit; }
+.runtime-input .input-field { display: block; width: 100%; min-width: 0; max-width: 100%; min-height: 34px; box-sizing: border-box; font: inherit; color: inherit; background: #fff; border: 1px solid #9ca3af; border-radius: 6px; outline: none; padding: 5px 8px; }
+.runtime-input .input-field:focus { border-color: #374151; outline: 1px solid #374151; outline-offset: 0; }
+.runtime-input .input-field::placeholder { font: inherit; color: #6b7280; }
+.runtime-input .input-field:disabled, .small-button:disabled { opacity: .5; cursor: default; }
+.runtime-input-error { color: var(--error); font: inherit; overflow-wrap: anywhere; }
+@media (pointer: coarse) { .runtime-input .input-field { min-height: 44px; } .output-console { font-size: 16px !important; line-height: 1.6 !important; } }
+
 
 .output-section { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .output-header {
@@ -437,8 +408,9 @@ button:focus-visible, .splitter:focus-visible, .error-link:focus-visible {
     flex: 1; min-height: 0; overflow: auto; padding: 15px;
     font-family: Consolas, "Courier New", monospace;
     font-size: 13px; line-height: 21px; color: #374151;
-    white-space: pre-wrap; word-break: break-word;
+    white-space: pre-wrap; word-break: normal; overflow-wrap: anywhere;
 }
+.shell-completed-lines { white-space: pre; overflow-wrap: normal; word-break: normal; }
 .output-placeholder { color: #a1a7af; font-family: Inter, Arial, sans-serif; font-size: 12px; }
 .output-error { color: var(--error); white-space: pre-wrap; }
 .error-link { color: #b91c1c; text-decoration: underline; cursor: pointer; font-weight: 600; }
@@ -457,8 +429,6 @@ button:focus-visible, .splitter:focus-visible, .error-link:focus-visible {
     body.shell-view .right-section { display: flex; flex-direction: column; }
     body.shell-view .run-controls { display: none; } 
     
-    .input-section.visible { max-height: 40%; flex-shrink: 0; }
-    .input-body { max-height: 28vh; }
     .output-section { flex: 1 1 0; min-height: 0; }
 }
 
@@ -514,8 +484,6 @@ button:focus-visible, .splitter:focus-visible, .error-link:focus-visible {
 
 /* ================= TOUCH DEVICES ================= */
 @media (pointer: coarse) {
-    .input-field { font-size: 16px; height: 38px; }
-    .input-history-value { font-size: 16px; height: 38px; }
     .tool-button, .small-button { height: 34px; }
     :root { --splitter: 14px; }
 }
@@ -526,6 +494,15 @@ button:focus-visible, .splitter:focus-visible, .error-link:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.learning-dialog { width: min(480px, calc(100% - 32px)); max-height: 85vh; overflow: auto; border: 1px solid #d1d5db; border-radius: 12px; padding: 18px; color: #171717; background: white; }
+.learning-dialog::backdrop { background: #0005; }
+.learning-dialog h2 { font-size: 18px; margin: 0 0 12px; }
+.learning-dialog button { display: block; width: 100%; text-align: left; padding: 10px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; border-radius: 6px; overflow-wrap: anywhere; }
+.learning-dialog button:hover, .learning-dialog button:focus-visible { background: #f3f4f6; }
+.learning-dialog p { font-size: 13px; margin: 8px 0; color: #525252; }
+.learning-dialog .dialog-close { text-align: center; border: 1px solid #ddd; margin-top: 12px; }
+.learning-hint { font: 13px/1.5 system-ui, sans-serif; color: #525252; white-space: normal; padding: 8px 0; }
 </style>
 </head>
 <body>
@@ -584,6 +561,7 @@ button:focus-visible, .splitter:focus-visible, .error-link:focus-visible {
             <div class="editor-menu">
                 <button class="tool-button menu-button" id="menuButton" type="button" title="More editor options" aria-label="More editor options" aria-haspopup="true" aria-expanded="false">☰</button>
                 <div class="editor-menu-panel" id="editorMenuPanel" role="menu">
+                    <button class="menu-item" id="historyButton" type="button" role="menuitem">Run history</button>
                     <button class="menu-item" id="menuRenameButton" type="button" role="menuitem">Rename program</button>
                     <button class="menu-item" id="menuCopyButton" type="button" role="menuitem">Copy code</button>
                     <button class="menu-item" id="menuClearButton" type="button" role="menuitem">Clear editor</button>
@@ -645,20 +623,11 @@ button:focus-visible, .splitter:focus-visible, .error-link:focus-visible {
          title="Drag to resize · Double-click to reset"></div>
 
     <section class="right-section" id="rightSection">
-        <div class="input-section" id="inputSection">
-            <div class="input-header">
-                <span class="input-title">Program Input</span>
-                <div class="input-header-right">
-                    <span class="input-status" id="inputStatus">Waiting for input</span>
-                </div>
-            </div>
-            <div class="input-body" id="inputBody"></div>
-        </div>
-
         <div class="output-section">
             <div class="output-header">
                 <span class="output-title">Shell Output</span>
                 <div class="output-actions">
+                    <button class="small-button" id="shellStopButton" hidden>Stop</button>
                     <button class="small-button" id="copyButton">Copy</button>
                     <button class="small-button" id="clearOutputButton">Clear</button>
                     <span class="output-status">
@@ -677,6 +646,7 @@ button:focus-visible, .splitter:focus-visible, .error-link:focus-visible {
 
 </main>
 
+<dialog class="learning-dialog" id="learningDialog"><h2 id="learningTitle"></h2><div id="learningItems"></div><button class="dialog-close" id="learningClose" type="button">Close</button></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
 
@@ -712,14 +682,12 @@ const menuResetButton  = document.getElementById("menuResetButton");
 const menuFontDown     = document.getElementById("menuFontDown");
 const menuFontUp       = document.getElementById("menuFontUp");
 const fileNameDisplay = document.querySelector(".file-name");
-const inputSection    = document.getElementById("inputSection");
-const inputBody       = document.getElementById("inputBody");
-const inputStatus     = document.getElementById("inputStatus");
 const outputConsole   = document.getElementById("outputConsole");
 const statusDot       = document.getElementById("statusDot");
 const statusText      = document.getElementById("statusText");
 const cursorPosition  = document.getElementById("cursorPosition");
 const charCount       = document.getElementById("charCount");
+const shellStopButton = document.getElementById("shellStopButton");
 const copyButton      = document.getElementById("copyButton");
 const clearOutputBtn  = document.getElementById("clearOutputButton");
 const headerBackBtn   = document.getElementById("headerBackButton");
@@ -745,16 +713,16 @@ const isCoarse = window.matchMedia("(pointer: coarse)").matches;
 /* STATE */
 let inputMode = false;
 let running   = false;
-let abortCtrl = null;
 let errorLine = null;
 let searchMatches = [];
 let searchIndex = -1;
 
-/* Sequential Input State */
-let promptsList = [];
-let collectedInputs = [];
-let currentPromptIndex = 0;
-let lastPromptSig = "";
+let sessionToken = null;
+let stopRequested = false;
+let activePrompt = 0;
+let runtimeForm = null;
+let sentPrompt = 0;
+let sendingInput = false;
 
 /* =========================================================
    RESIZABLE LAYOUT (Desktop only)
@@ -1018,149 +986,79 @@ function replaceAll(text) {
     refreshCursor();
 }
 
-/* =========================================================
-   SEQUENTIAL INPUT() DETECTION & UI
-========================================================= */
-function extractInputPrompts() {
-    const code = codeEditor.value;
-    const prompts = [];
-    const re = /\binput\s*\(/g;
-    let m;
-    while ((m = re.exec(code)) !== null) {
-        const lineStart = code.lastIndexOf("\n", m.index - 1) + 1;
-        if (code.slice(lineStart, m.index).includes("#")) continue;   // commented out
-
-        const lit = /\s*(?:"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)')\s*\)/y;
-        lit.lastIndex = re.lastIndex;
-        const mm = lit.exec(code);
-        let p = "";
-        if (mm) p = mm[1] !== undefined ? mm[1] : mm[2];
-        p = p.replace(/\\n/g, "\n").replace(/\\t/g, "\t");
-        prompts.push(p);
-    }
-    return prompts;
+/* Runtime input UI: prompts arrive from the running interpreter. */
+function resetExecutionInputState() {
+    inputMode = false;
+    activePrompt = 0;
+    sentPrompt = 0;
+    sendingInput = false;
+    if (runtimeForm) runtimeForm.remove();
+    runtimeForm = null;
+    clearOutputBtn.disabled = false;
 }
-
-function hasInputFunction() { return extractInputPrompts().length > 0; }
-
-function renderNextPrompt() {
-    if (currentPromptIndex >= promptsList.length) return;
-
-    const prompt = promptsList[currentPromptIndex];
-    const row = document.createElement("div");
-    row.className = "input-row";
-
-    const label = document.createElement("span");
-    label.className = "input-prompt";
-    label.textContent = prompt || `Input ${currentPromptIndex + 1}:`;
-    label.title = label.textContent;
-
+function syncInputRows() { /* Running code is a fixed snapshot. */ }
+function showRuntimePrompt(prompt) {
+    if (prompt <= sentPrompt || activePrompt === prompt || sendingInput) return;
+    if (runtimeForm) runtimeForm.remove();
+    activePrompt = prompt;
+    inputMode = true;
+    const row = document.createElement("form");
+    row.className = "runtime-input";
+    runtimeForm = row;
     const field = document.createElement("input");
     field.className = "input-field";
     field.type = "text";
-    field.placeholder = "";
-    field.setAttribute("aria-label", label.textContent);
-
-    field.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
-            e.preventDefault();
-            handleInputSubmit(field.value);
+    field.placeholder = "Type here";
+    field.title = "Press Enter to submit";
+    field.autocomplete = "off";
+    field.autocapitalize = "off";
+    field.spellcheck = false;
+    field.setAttribute("enterkeyhint", "enter");
+    field.setAttribute("aria-label", "Program input");
+    const error = document.createElement("span");
+    error.className = "runtime-input-error";
+    error.setAttribute("role", "alert");
+    row.append(field);
+    (outputConsole.querySelector(".shell-active-line") || outputConsole).appendChild(row);
+    // A single text field submits implicitly with Enter, including mobile keyboards.
+    field.addEventListener("keydown", event => {
+        if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229) {
+            event.preventDefault();
+            row.requestSubmit();
         }
     });
-
-    row.appendChild(label);
-    row.appendChild(field);
-    inputBody.appendChild(row);
-    inputBody.scrollTop = inputBody.scrollHeight;
-    field.focus();
-}
-
-function resetExecutionInputState() {
-    // Every Run starts with a completely new input/execution session.
-    // Do not carry over any values, queue entries, indexes, or prompt state.
-    inputMode = false;
-    promptsList = [];
-    collectedInputs = [];
-    currentPromptIndex = 0;
-    lastPromptSig = "";
-    errorLine = null;
-
-    inputSection.classList.remove("visible");
-    inputBody.innerHTML = "";
-    inputStatus.textContent = "Waiting for input";
-}
-
-function startInputSequence() {
-    // startInputSequence is also safe to call independently; always rebuild
-    // the sequential input UI from the current editor contents.
-    promptsList = extractInputPrompts();
-    if (promptsList.length === 0) {
-        inputSection.classList.remove("visible");
-        inputMode = false;
-        return false;
-    }
-
-    collectedInputs = [];
-    currentPromptIndex = 0;
-    lastPromptSig = JSON.stringify(promptsList);
-
-    inputBody.innerHTML = "";
-    inputSection.classList.add("visible");
-    inputMode = true;
-    inputStatus.textContent = `Waiting for input 1 of ${promptsList.length}`;
-    renderNextPrompt();
-    return true;
-}
-
-function handleInputSubmit(value) {
-    collectedInputs.push(value);
-
-    // Convert the last input field to static text to preserve history
-    const lastRow = inputBody.lastChild;
-    const field = lastRow.querySelector(".input-field");
-    const staticValue = document.createElement("span");
-    staticValue.className = "input-history-value";
-    staticValue.textContent = value;
-    lastRow.replaceChild(staticValue, field);
-
-    currentPromptIndex++;
-    if (currentPromptIndex < promptsList.length) {
-        inputStatus.textContent = `Waiting for input ${currentPromptIndex + 1} of ${promptsList.length}`;
-        renderNextPrompt();
-    } else {
-        inputStatus.textContent = "All inputs received. Running...";
-        executeCode();
-    }
-}
-
-/* Keep typed values while the code is edited (restarts sequential input if prompts change) */
-function syncInputRows() {
-    if (!inputMode) return;
-    const newPrompts = extractInputPrompts();
-    const sig = JSON.stringify(newPrompts);
-    if (sig === lastPromptSig) return;
-
-    lastPromptSig = sig;
-    startInputSequence();
-}
-
-function getUserInput() {
-    return collectedInputs.join("\n");
-}
-
-/* Python's input("prompt") echoes the prompt to stdout; remove it from the output */
-function stripInputPrompts(text) {
-    if (!text) return "";
-    if (!inputMode) return text;
-
-    let result = text;
-    extractInputPrompts().forEach((prompt) => {
-        if (prompt && prompt.length > 0) {
-            const escaped = prompt.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-            result = result.replace(new RegExp(escaped, "g"), "");
-        }
+    row.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (sendingInput || !running || !sessionToken || stopRequested) return;
+        sendingInput = true;
+        field.disabled = true;
+        error.remove();
+        const token = sessionToken;
+        try {
+            const resp = await fetch(`/interactive/${token}/input`, {
+                method: "POST", headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({value: field.value, prompt})
+            });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.error || "Unable to send input.");
+            if (token !== sessionToken) return;
+            sentPrompt = Math.max(sentPrompt, prompt);
+            if (activePrompt === prompt) {
+                row.remove();
+                runtimeForm = null;
+                inputMode = false;
+            }
+        } catch (err) {
+            if (token === sessionToken && activePrompt === prompt && !stopRequested) {
+                error.textContent = err.message;
+                row.appendChild(error);
+                field.disabled = false;
+                field.focus();
+            }
+        } finally { if (token === sessionToken) sendingInput = false; }
     });
-    return result;
+    field.focus({preventScroll: true});
+    outputConsole.scrollTop = outputConsole.scrollHeight;
 }
 
 /* =========================================================
@@ -1205,6 +1103,7 @@ class AnsiTerminalRenderer {
             bold: false,
             italic: false,
             underline: false,
+            strike: false,
             foreground: null,
             background: null,
         };
@@ -1311,6 +1210,7 @@ class AnsiTerminalRenderer {
                 this.state.bold = false;
                 this.state.italic = false;
                 this.state.underline = false;
+                this.state.strike = false;
                 this.state.foreground = null;
                 this.state.background = null;
             } else if (code === 1) {
@@ -1325,6 +1225,10 @@ class AnsiTerminalRenderer {
                 this.state.underline = true;
             } else if (code === 24) {
                 this.state.underline = false;
+            } else if (code === 9) {
+                this.state.strike = true;
+            } else if (code === 29) {
+                this.state.strike = false;
             } else if (code === 39) {
                 this.state.foreground = null;
             } else if (code === 49) {
@@ -1358,7 +1262,7 @@ class AnsiTerminalRenderer {
     }
 
     _hasStyle() {
-        return this.state.bold || this.state.italic || this.state.underline ||
+        return this.state.bold || this.state.italic || this.state.underline || this.state.strike ||
                !!this.state.foreground || !!this.state.background;
     }
 
@@ -1368,7 +1272,7 @@ class AnsiTerminalRenderer {
         if (this.state.background) styles.push(`background-color:${this.state.background}`);
         if (this.state.bold) styles.push("font-weight:700");
         if (this.state.italic) styles.push("font-style:italic");
-        if (this.state.underline) styles.push("text-decoration:underline");
+        if (this.state.underline || this.state.strike) styles.push("text-decoration:" + [this.state.underline ? "underline" : "", this.state.strike ? "line-through" : ""].filter(Boolean).join(" "));
         return styles.join(";");
     }
 }
@@ -1454,11 +1358,67 @@ function renderErrorText(text) {
 }
 
 /* Render terminal output safely; stdout and stderr use the same ANSI path. */
-function renderShellOutput(container, text) {
+function renderShellOutput(container, text, waiting = false) {
     container.replaceChildren();
     const renderer = new AnsiTerminalRenderer();
-    container.appendChild(renderer.push(text || ""));
-    container.appendChild(renderer.finish());
+    const fragment = renderer.push(text || "");
+    fragment.appendChild(renderer.finish());
+    // Model carriage returns as cursor-to-start, not newlines. Preserve SGR
+    // styling for overwritten characters. Ordinary output takes the fast path.
+    let nodes = Array.from(fragment.childNodes);
+    if ((text || "").includes("\r")) {
+        const lines = []; let line = [], cursor = 0;
+        for (const node of nodes) {
+            const style = node.nodeType === 1 ? node.style.cssText : "";
+            for (const char of node.textContent) {
+                if (char === "\r") cursor = 0;
+                else if (char === "\n") { lines.push(line); line = []; cursor = 0; }
+                else { line[cursor++] = {char, style}; }
+            }
+        }
+        lines.push(line);
+        nodes = [];
+        function addRun(value, style) {
+            if (!value) return;
+            const el = style ? document.createElement("span") : document.createTextNode(value);
+            if (style) { el.style.cssText = style; el.textContent = value; }
+            nodes.push(el);
+        }
+        lines.forEach((cells, index) => {
+            let value = "", style = "";
+            for (const cell of cells) {
+                if (cell.style !== style) { addRun(value, style); value = ""; style = cell.style; }
+                value += cell.char;
+            }
+            addRun(value, style);
+            if (index < lines.length - 1) addRun("\n", "");
+        });
+    }
+    // Completed lines retain exact column widths and scroll horizontally.
+    // Only the active input line wraps on narrow screens.
+    const completed = document.createElement("span");
+    completed.className = "shell-completed-lines";
+    let lastNewlineNode = -1;
+    if (waiting) nodes.forEach((node, i) => { if (node.textContent.includes("\n")) lastNewlineNode = i; });
+    function appendPart(parent, node, value) {
+        if (!value) return;
+        const copy = node.cloneNode(false); copy.textContent = value; parent.appendChild(copy);
+    }
+    container.appendChild(completed);
+    const activeLine = document.createElement("div");
+    activeLine.className = "shell-active-line";
+    const activeText = document.createElement("span");
+    activeText.className = "shell-active-prompt";
+    activeLine.appendChild(activeText);
+    if (waiting) container.appendChild(activeLine);
+    nodes.forEach((node, i) => {
+        if (!waiting || i < lastNewlineNode) completed.appendChild(node);
+        else if (i === lastNewlineNode) {
+            const split = node.textContent.lastIndexOf("\n") + 1;
+            appendPart(completed, node, node.textContent.slice(0, split));
+            appendPart(activeText, node, node.textContent.slice(split));
+        } else activeText.appendChild(node);
+    });
     return renderer;
 }
 
@@ -1491,126 +1451,114 @@ function flashLabel(btn, text) {
 ========================================================= */
 async function runCode() {
     if (running) return;
-
     const code = codeEditor.value;
     if (!code.trim()) {
-        outputConsole.innerHTML =
-            `<div class="output-error">Please enter some Python code.</div>`;
+        outputConsole.innerHTML = `<div class="output-error">Please enter some Python code.</div>`;
         setStatus("error", "Error");
         return;
     }
-
-    // IMPORTANT: every Run is a brand-new execution.
-    // Clear all input values, the input queue/index, prompt state, and
-    // previous execution state before looking for input() again.
     resetExecutionInputState();
-
-    if (isMobile()) {
-        document.body.classList.add("shell-view");
-    }
-
-    if (hasInputFunction()) {
-        outputConsole.innerHTML =
-            `<div class="output-placeholder">Enter the required values above, then click Run again.</div>`;
-        startInputSequence();
-        setStatus("running", "Waiting for input");
-        return;
-    }
-
-    await executeCode();
-}
-
-
-
-async function executeCode() {
-    running = true;
     errorLine = null;
+    if (isMobile()) document.body.classList.add("shell-view");
+    running = true;
+    clearOutputBtn.disabled = true;
+    stopRequested = false;
+    sessionToken = null;
     renderGutter();
     runButton.disabled = true;
     runButton.classList.add("hidden");
     stopButton.classList.add("visible");
-    setStatus("running", "Running...");
-
-    outputConsole.innerHTML =
-        `<div class="output-placeholder">Running your Python program...</div>`;
+    shellStopButton.hidden = false;
+    shellStopButton.classList.add("visible");
+    setStatus("running", "Running…");
+    outputConsole.innerHTML = `<div class="output-placeholder">Running your Python program…</div>`;
     copyButton.classList.remove("visible");
     clearOutputBtn.classList.remove("visible");
-
-    const userInput = inputMode ? getUserInput() : "";
+    let previousOutput = null;
+    let previousError = null;
+    let previousWaiting = null;
     const t0 = performance.now();
-    abortCtrl = new AbortController();
-
     try {
-        const resp = await fetch("/run", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ code: codeEditor.value, input: userInput }),
-            signal: abortCtrl.signal,
+        const resp = await fetch("/interactive/start", {
+            method: "POST", headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({code})
         });
-        const data = await resp.json();
-        const secs = ((performance.now() - t0) / 1000).toFixed(2);
-
-        outputConsole.innerHTML = "";
-
-        if (data.success) {
-            const out = stripInputPrompts(data.output || "");
-
-            if (out.trim().length === 0) {
-                outputConsole.innerHTML =
-                    `<div class="output-placeholder">Program finished successfully with no output.</div>`;
-            } else {
-                renderShellOutput(outputConsole, out);
-                showOutputButtons();
+        const initial = await resp.json();
+        if (!resp.ok) throw new Error(initial.error || "Unable to start Python.");
+        sessionToken = initial.token;
+        while (true) {
+            const reply = await fetch(`/interactive/${sessionToken}${stopRequested ? "/stop" : ""}`, {
+                method: stopRequested ? "POST" : "GET", cache: "no-store"
+            });
+            const data = await reply.json();
+            if (!reply.ok) throw new Error(data.error || "Execution session unavailable.");
+            const out = data.output || "", err = data.error || "";
+            if (out !== previousOutput || err !== previousError || data.waiting !== previousWaiting || data.done) {
+                const liveForm = runtimeForm;
+                const focused = liveForm && liveForm.contains(document.activeElement) ? document.activeElement : null;
+                renderShellOutput(outputConsole, out, data.waiting && !data.done);
+                if (err) {
+                    const block = document.createElement("div");
+                    block.className = "output-error";
+                    const {frag, lastLine} = renderErrorText(err);
+                    block.appendChild(frag);
+                    outputConsole.appendChild(block);
+                    if (data.done && lastLine) { errorLine = lastLine; renderGutter(); }
+                }
+                if (liveForm && !data.done && data.waiting && data.prompt === activePrompt && !stopRequested) {
+                    (outputConsole.querySelector(".shell-active-line") || outputConsole).appendChild(liveForm);
+                    if (focused) focused.focus({preventScroll: true});
+                }
+                if (out || err) showOutputButtons();
+                outputConsole.scrollTop = outputConsole.scrollHeight;
+                previousOutput = out; previousError = err; previousWaiting = data.waiting;
             }
-            setStatus("ready", `Finished · ${secs}s`);
-            if (inputMode) inputStatus.textContent = "Completed";
-        } else {
-            const cleanOutput = stripInputPrompts(data.output);
-
-            if (cleanOutput) {
-                const block = document.createElement("div");
-                block.appendChild(renderAnsiText(cleanOutput));
-                outputConsole.appendChild(block);
+            if (data.done) {
+                const secs = Number(data.elapsed ?? ((performance.now() - t0) / 1000)).toFixed(2);
+                recordRun(code, stopRequested ? "Cancelled" : data.success ? "Finished" : "Error", secs);
+                if (!data.success && !stopRequested) addLearningHint(err);
+                if (stopRequested) setStatus("ready", "Cancelled");
+                else if (data.success) setStatus("ready", `Finished · ${secs}s`);
+                else setStatus("error", "Error");
+                if (!out && !err) outputConsole.innerHTML = `<div class="output-placeholder">Program finished successfully with no output.</div>`;
+                break;
             }
-
-            let errText = data.error || "Program error.";
-            if (/EOFError/.test(errText)) {
-                errText += "\n\nHint: the program asked for more input() values than were provided. " +
-                           "Make sure your code has the right number of input() calls and run again.";
-            }
-
-            const err = document.createElement("div");
-            err.className = "output-error";
-            err.style.marginTop = cleanOutput ? "10px" : "0";
-            const { frag, lastLine } = renderErrorText(errText);
-            err.appendChild(frag);
-            outputConsole.appendChild(err);
-
-            if (lastLine) { errorLine = lastLine; renderGutter(); }
-
-            setStatus("error", "Error");
-            showOutputButtons();
+            if (data.waiting && !stopRequested && data.prompt > sentPrompt) {
+                showRuntimePrompt(data.prompt);
+                setStatus("running", "Waiting for input");
+            } else setStatus("running", "Running…");
+            await new Promise(resolve => setTimeout(resolve, 180));
         }
     } catch (err) {
-        if (err.name === "AbortError") {
-            outputConsole.innerHTML =
-                `<div class="output-placeholder">Execution cancelled.</div>`;
-            setStatus("ready", "Cancelled");
-        } else {
-            outputConsole.innerHTML =
-                `<div class="output-error">Unable to connect to the Python server.</div>`;
-            setStatus("error", "Connection Error");
-        }
+        const block = document.createElement("div");
+        block.className = "output-error";
+        block.textContent = err.message || "Unable to connect to the Python server.";
+        if (runtimeForm) runtimeForm.remove();
+        outputConsole.appendChild(block);
+        setStatus("error", "Execution error");
+        if (sessionToken) fetch(`/interactive/${sessionToken}/stop`, {method: "POST", keepalive: true}).catch(() => {});
     } finally {
         running = false;
-        abortCtrl = null;
+        clearOutputBtn.disabled = false;
+        sessionToken = null;
+        resetExecutionInputState();
         runButton.disabled = false;
         runButton.classList.remove("hidden");
         stopButton.classList.remove("visible");
+        shellStopButton.classList.remove("visible");
+        shellStopButton.hidden = true;
     }
 }
-
-function stopRun() { if (abortCtrl) abortCtrl.abort(); }
+function stopRun() {
+    if (running) {
+        stopRequested = true;
+        if (runtimeForm) runtimeForm.querySelectorAll("input, button").forEach(el => el.disabled = true);
+        setStatus("running", "Stopping…");
+    }
+}
+window.addEventListener("pagehide", () => {
+    if (sessionToken) navigator.sendBeacon(`/interactive/${sessionToken}/stop`);
+});
 
 headerBackBtn.addEventListener("click", () => {
     document.body.classList.remove("shell-view");
@@ -2049,6 +1997,7 @@ undoButton.addEventListener("click", undoEdit);
 redoButton.addEventListener("click", redoEdit);
 
 function hideInputs() {
+    if (running) { stopRun(); return; }
     resetExecutionInputState();
 }
 
@@ -2504,15 +2453,18 @@ codeEditor.addEventListener("scroll", () => { syncScroll(); });
 
 /* OUTPUT BUTTONS */
 copyButton.addEventListener("click", () => {
-    copyText(outputConsole.innerText)
+    const transcript = outputConsole.cloneNode(true);
+    transcript.querySelectorAll(".runtime-input").forEach(el => el.remove());
+    copyText(transcript.textContent)
         .then(() => flashLabel(copyButton, "Copied!"))
         .catch(() => flashLabel(copyButton, "Failed"));
 });
-clearOutputBtn.addEventListener("click", resetOutput);
+clearOutputBtn.addEventListener("click", () => { if (!running) resetOutput(); });
 
 /* BUTTONS */
 runButton.addEventListener("click", runCode);
 stopButton.addEventListener("click", stopRun);
+shellStopButton.addEventListener("click", stopRun);
 clearButton.addEventListener("click", clearCode);
 resetButton.addEventListener("click", resetCode);
 
@@ -2529,6 +2481,47 @@ function placeRunControls() {
     if (runControls.parentElement !== target) target.appendChild(runControls);
 }
 if (phoneQuery.addEventListener) phoneQuery.addEventListener("change", placeRunControls);
+
+
+const learningDialog = document.getElementById('learningDialog');
+const learningItems = document.getElementById('learningItems');
+const historyKey = 'pyolympiad.runHistory.v1';
+function readHistory() {
+    try { const rows = JSON.parse(localStorage.getItem(historyKey) || '[]'); return Array.isArray(rows) ? rows.filter(r => r && typeof r.code === 'string') : []; } catch { return []; }
+}
+function recordRun(code, status, seconds) {
+    try { localStorage.setItem(historyKey, JSON.stringify([{code, status, seconds, date: new Date().toISOString()}, ...readHistory()].slice(0, 20))); } catch {}
+}
+function openLearning(title, items) {
+    closeEditorMenu();
+    document.getElementById('learningTitle').textContent = title;
+    learningItems.replaceChildren();
+    for (const item of items) {
+        const button = document.createElement('button'); button.type = 'button'; button.textContent = item.label;
+        button.addEventListener('click', item.action); learningItems.appendChild(button);
+    }
+    if (!items.length) learningItems.textContent = 'No runs recorded yet.';
+    learningDialog.showModal();
+}
+function loadLearningCode(code, name) {
+    if (running) return;
+    learningDialog.close(); createNewFile();
+    activeTab().name = uniquePythonName(name); currentFileName = activeTab().name;
+    replaceAll(code); updateFileName(currentFileName); renderFileTabs(); saveCode();
+}
+document.getElementById('learningClose').addEventListener('click', () => learningDialog.close());
+document.getElementById('historyButton').addEventListener('click', () => {
+    if (running) return;
+    const rows = readHistory();
+    const items = rows.map(r=>({label:`${new Date(r.date).toLocaleString()} · ${r.status} · ${r.seconds}s`,action:()=>loadLearningCode(r.code,'history.py')}));
+    if (rows.length) items.push({label:'Delete local run history',action:()=>{localStorage.removeItem(historyKey);learningDialog.close();}});
+    openLearning('Run history (this browser)', items);
+});
+function addLearningHint(error) {
+    const hints = [['IndentationError','Check indentation. Use consistent spaces inside loops and functions.'],['SyntaxError','Check colons, parentheses, quotes and Python syntax.'],['NameError','Check that the variable is defined and spelled correctly.'],['ZeroDivisionError','Check the divisor before dividing.'],['ValueError','Check whether the input has the required type or format.'],['IndexError','Check that the index is within the list or string.'],['KeyError','Check whether the dictionary contains the key.'],['TypeError','Check the types of values used in the operation.'],['ModuleNotFoundError','The requested library is not installed in this environment.']];
+    const match = hints.find(([kind])=>error.includes(kind+':')); if (!match) return;
+    const hint = document.createElement('div'); hint.className='learning-hint'; hint.textContent='Learning hint: '+match[1]; outputConsole.appendChild(hint);
+}
 
 /* INIT */
 placeRunControls();

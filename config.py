@@ -38,3 +38,7 @@ RATE_LIMIT_WINDOW   = _int("RATE_LIMIT_WINDOW", 60)   # ... per this many second
 # Optional password for the whole site (leave empty to disable)
 BASIC_AUTH_USER = os.environ.get("BASIC_AUTH_USER", "")
 BASIC_AUTH_PASS = os.environ.get("BASIC_AUTH_PASS", "")
+
+# Interactive sessions allow time for students to type.
+INTERACTIVE_TIMEOUT = _int("INTERACTIVE_TIMEOUT", 300)
+INTERACTIVE_IDLE_TIMEOUT = _int("INTERACTIVE_IDLE_TIMEOUT", 30)
